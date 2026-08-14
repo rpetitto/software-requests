@@ -1,0 +1,146 @@
+/**
+ * theme.css — the brand. Every color, font, radius and elevation in the app
+ * comes from a token declared here. Components never write a literal hex.
+ *
+ * The palette is taken from the Woodward Academy crimson and the Montserrat /
+ * Georgia pairing already used in the approver emails (see backend/Code.gs),
+ * so this app reads as a sibling of the Tech Toolkit rather than a stranger.
+ */
+
+:root {
+  /* ---------------------------------------------------------------- brand */
+  --wa-crimson: #9d2235;
+  --wa-crimson-hover: #861c2d;
+  --wa-crimson-press: #6f1725;
+  --wa-crimson-container: #fbe0e4;
+  --wa-crimson-ink: #5c121f;
+
+  /* ------------------------------------------------------------- surfaces */
+  --surface: #ffffff;
+  --surface-1: #faf7f8;
+  --surface-2: #f3eef0;
+  --surface-3: #ebe4e7;
+  --surface-inverse: #2a2427;
+
+  /* ------------------------------------------------------------------ ink */
+  --ink: #1c1b1f;
+  --ink-2: #49454f;
+  --ink-3: #79747e;
+  --ink-on-brand: #ffffff;
+  --ink-inverse: #f6f1f3;
+
+  /* ---------------------------------------------------------------- lines */
+  --outline: #cac4d0;
+  --outline-soft: #e4dee2;
+  --outline-strong: #a9a2ae;
+
+  /* --------------------------------------------------------------- states
+     ok / warn / stop map 1:1 onto domain.ts StatusKind. 'mute' uses ink-3. */
+  --ok: #1f6b4b;
+  --ok-container: #d8f0e3;
+  --ok-ink: #0d3f2a;
+
+  --warn: #8a5300;
+  --warn-container: #fdefd9;
+  --warn-ink: #5c3700;
+
+  --stop: #8c1d18;
+  --stop-container: #fbe5e3;
+  --stop-ink: #5f120f;
+
+  --info: #1d4e89;
+  --info-container: #dde8f7;
+  --info-ink: #12345c;
+
+  /* --------------------------------------------------------------- accent */
+  --endorsed: #145c4a;
+  --endorsed-container: #d5efe6;
+
+  /* --------------------------------------------------------------- typeface */
+  --font-display: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --font-sans: Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+
+  --step--1: 0.8125rem;
+  --step-0: 0.9375rem;
+  --step-1: 1.0625rem;
+  --step-2: 1.3125rem;
+  --step-3: 1.625rem;
+  --step-4: 2.125rem;
+
+  /* --------------------------------------------------------------- radius */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+
+  /* ------------------------------------------------------------- elevation */
+  --shadow-1: 0 1px 2px rgb(28 27 31 / 8%), 0 1px 3px rgb(28 27 31 / 6%);
+  --shadow-2: 0 2px 6px rgb(28 27 31 / 9%), 0 6px 18px rgb(28 27 31 / 8%);
+  --shadow-focus: 0 0 0 3px var(--wa-crimson-container);
+
+  /* --------------------------------------------------------------- rhythm */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  --page-max: 1120px;
+}
+
+/* ---------------------------------------------------------------- the rail
+
+   One segment per applicable gate. The count IS the lane:
+   1 segment = Endorsed match, 2 = Standard, 4 = Elevated. No label needed. */
+
+.rail {
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+  width: 100%;
+  max-width: 168px;
+  min-width: 84px;
+}
+
+.seg {
+  flex: 1 1 0;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px rgb(28 27 31 / 6%);
+}
+
+.seg[data-s="na"] {
+  background: var(--surface-3);
+}
+
+.seg[data-s="approve"] {
+  background: var(--ok);
+}
+
+.seg[data-s="conditions"] {
+  background: var(--warn);
+}
+
+.seg[data-s="deny"] {
+  background: var(--stop);
+}
+
+.seg[data-s="info"] {
+  background: var(--info);
+}
+
+/* A larger rail for detail headers. */
+.rail--lg {
+  max-width: none;
+  gap: 4px;
+}
+
+.rail--lg .seg {
+  height: 12px;
+}
