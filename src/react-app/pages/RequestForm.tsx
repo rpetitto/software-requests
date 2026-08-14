@@ -57,6 +57,7 @@ export default function RequestForm() {
   const [studentData, setStudentData] = useState<Tri | ''>('');
   const [sso, setSso] = useState<Tri | ''>('');
   const [paid, setPaid] = useState<Paid | ''>('');
+  const [freemiumPaidTier, setFreemiumPaidTier] = useState<Tri | ''>('');
   const [cost, setCost] = useState('');
   const [seats, setSeats] = useState('');
   const [owner, setOwner] = useState<OwningUnit>('Individual');
@@ -66,17 +67,27 @@ export default function RequestForm() {
   const [showErrors, setShowErrors] = useState(false);
 
   // Seed from the signed-in identity once it arrives, without clobbering edits.
+  // Skipped while loading — otherwise this fires first with the placeholder
+  // "Signed out" identity and then never corrects itself once the real one loads.
   useEffect(() => {
+    if (loading) return;
     setRequester(prev => prev || me.label);
     setDivision(prev => prev || me.division);
-  }, [me]);
+  }, [me, loading]);
 
   const catalog = snap?.catalog ?? [];
   const endorsedAlt = useMemo(() => endorsedAltFor(tool, catalog), [tool, catalog]);
   const altEntry = findTool(catalog, endorsedAlt);
   const exactEntry = findTool(catalog, tool);
 
-  const isPurchase = paid === 'Paid' || paid === 'Not sure';
+  // Freemium asks a follow-up: if the free tier will not cover the need, it is
+  // effectively a purchase and gets the same cost questions "Paid" does. Left
+  // unanswered ("" ) it stays free until the teacher says otherwise.
+  const wantsPaidTier = paid === 'Freemium' && freemiumPaidTier !== '' && freemiumPaidTier !== 'no';
+  const isPurchase = paid === 'Paid' || paid === 'Not sure' || wantsPaidTier;
+  // Additional seats always needs a number, even for a free or freemium tool —
+  // it is not "cost" information, it is "how many more".
+  const asksSeatCount = isPurchase || type === 'Additional seats';
 
   const lane = laneFor({
     studentLogins: asBool(studentLogins || 'no'),
@@ -96,13 +107,17 @@ export default function RequestForm() {
   if (!studentData) problems.studentData = 'Pick one — "Not sure" is fine.';
   if (!sso) problems.sso = 'Pick one — "Not sure" is fine.';
   if (!paid) problems.paid = 'Pick one — "Not sure" is fine.';
+  if (paid === 'Freemium' && !freemiumPaidTier)
+    problems.freemiumPaidTier = 'Pick one — "Not sure" is fine.';
   if (isPurchase) {
     if (!vendor.trim()) problems.vendor = 'Who sells it?';
     if (!requester.trim()) problems.requester = 'Who should the licence be under?';
     if (cost === '' || Number.isNaN(Number(cost)) || Number(cost) < 0)
       problems.cost = 'A best estimate is fine — use 0 if you do not know yet.';
-    if (seats === '' || Number(seats) < 1) problems.seats = 'How many people would use it?';
   }
+  if (asksSeatCount && (seats === '' || Number(seats) < 1))
+    problems.seats =
+      type === 'Additional seats' ? 'How many more seats do you need?' : 'How many people would use it?';
   const valid = Object.keys(problems).length === 0;
 
   async function onSubmit(e: FormEvent) {
@@ -131,7 +146,7 @@ export default function RequestForm() {
       endorsedAlt,
       paid: (paid || 'Not sure') as Paid,
       cost: isPurchase ? Number(cost || 0) : 0,
-      seats: isPurchase ? Number(seats || 0) : 0,
+      seats: asksSeatCount ? Number(seats || 0) : 0,
       owner: isPurchase ? owner : 'Individual',
       lane,
       priorDecision: null,
@@ -291,7 +306,10 @@ export default function RequestForm() {
                       name="paid"
                       value={p}
                       checked={paid === p}
-                      onChange={() => setPaid(p)}
+                      onChange={() => {
+                        setPaid(p);
+                        if (p !== 'Freemium') setFreemiumPaidTier('');
+                      }}
                     />
                     {p}
                   </label>
@@ -303,6 +321,17 @@ export default function RequestForm() {
               Cost does not decide how hard this is to approve. A free tool where students log
               in gets more review than a paid tool only staff touch.
             </p>
+
+            {paid === 'Freemium' && (
+              <TriField
+                id="f-freemium-tier"
+                legend="Would you need the paid tier, or does the free version cover it?"
+                help="If you are not sure yet, say so — reviewers will still see a cost estimate in case it turns out you need it."
+                value={freemiumPaidTier}
+                onChange={setFreemiumPaidTier}
+                error={err('freemiumPaidTier')}
+              />
+            )}
 
             {isPurchase && (
               <div className="form-grid">
@@ -331,7 +360,9 @@ export default function RequestForm() {
                 </div>
 
                 <div className="field">
-                  <label htmlFor="f-cost">Cost per year (US dollars)</label>
+                  <label htmlFor="f-cost">
+                    {wantsPaidTier ? 'What would the paid tier cost per year?' : 'Cost per year (US dollars)'}
+                  </label>
                   <input
                     id="f-cost"
                     className="input"
@@ -342,20 +373,6 @@ export default function RequestForm() {
                     placeholder="1200"
                   />
                   {err('cost') && <p className="field__error">{err('cost')}</p>}
-                </div>
-
-                <div className="field">
-                  <label htmlFor="f-seats">How many people would use it?</label>
-                  <input
-                    id="f-seats"
-                    className="input"
-                    inputMode="numeric"
-                    value={seats}
-                    onChange={e => setSeats(e.target.value)}
-                    aria-invalid={invalid('seats')}
-                    placeholder="120"
-                  />
-                  {err('seats') && <p className="field__error">{err('seats')}</p>}
                 </div>
 
                 <div className="field span-2">
@@ -376,6 +393,26 @@ export default function RequestForm() {
                     If you are not certain, pick the closest one. Academic Software confirms
                     the charge code before anything is bought.
                   </p>
+                </div>
+              </div>
+            )}
+
+            {asksSeatCount && (
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="f-seats">
+                    {type === 'Additional seats' ? 'How many more seats do you need?' : 'How many people would use it?'}
+                  </label>
+                  <input
+                    id="f-seats"
+                    className="input"
+                    inputMode="numeric"
+                    value={seats}
+                    onChange={e => setSeats(e.target.value)}
+                    aria-invalid={invalid('seats')}
+                    placeholder={type === 'Additional seats' ? '30' : '120'}
+                  />
+                  {err('seats') && <p className="field__error">{err('seats')}</p>}
                 </div>
               </div>
             )}
