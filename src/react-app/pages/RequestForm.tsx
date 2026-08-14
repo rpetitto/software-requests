@@ -25,6 +25,14 @@ import { todayIso } from '../lib/format';
 type Tri = 'yes' | 'no' | 'unsure';
 type Paid = SoftwareRequest['paid'];
 type ReqType = SoftwareRequest['type'];
+type Similar = 'not-meeting' | 'would-replace' | 'no' | 'unknown';
+
+const SIMILAR_OPTIONS: { value: Similar; label: string }[] = [
+  { value: 'not-meeting', label: "Yes — and it's not meeting the need" },
+  { value: 'would-replace', label: 'Yes — this would replace it' },
+  { value: 'no', label: 'No' },
+  { value: 'unknown', label: "I don't know what the Academy already has" },
+];
 
 const TYPES: ReqType[] = [
   'New tool',
@@ -61,6 +69,10 @@ export default function RequestForm() {
   const [cost, setCost] = useState('');
   const [seats, setSeats] = useState('');
   const [owner, setOwner] = useState<OwningUnit>('Individual');
+  const [similar, setSimilar] = useState<Similar | ''>('');
+  const [similarNote, setSimilarNote] = useState('');
+  const [neededBy, setNeededBy] = useState('');
+  const [moreNotes, setMoreNotes] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -118,6 +130,7 @@ export default function RequestForm() {
   if (asksSeatCount && (seats === '' || Number(seats) < 1))
     problems.seats =
       type === 'Additional seats' ? 'How many more seats do you need?' : 'How many people would use it?';
+  if (!similar) problems.similar = 'Pick one — "I don\'t know" is fine.';
   const valid = Object.keys(problems).length === 0;
 
   async function onSubmit(e: FormEvent) {
@@ -130,6 +143,22 @@ export default function RequestForm() {
     }
     setSubmitting(true);
 
+    // domain.ts has one free-text field for context; these three questions
+    // fold into it, clearly labeled, rather than adding fields to the contract.
+    const extra: string[] = [];
+    if (similar === 'not-meeting' || similar === 'would-replace') {
+      extra.push(
+        `Already using something similar${similarNote.trim() ? `: ${similarNote.trim()}` : ' (no detail given).'}`,
+      );
+    } else if (similar === 'no') {
+      extra.push('Not currently using anything similar.');
+    } else if (similar === 'unknown') {
+      extra.push("Requester doesn't know what the Academy already has for this.");
+    }
+    if (neededBy) extra.push(`Needed by ${neededBy}.`);
+    if (moreNotes.trim()) extra.push(moreNotes.trim());
+    const fullPurpose = [purpose.trim(), ...extra].join('\n\n');
+
     const payload: Partial<SoftwareRequest> = {
       tool: tool.trim(),
       vendor: vendor.trim() || exactEntry?.vendor || '',
@@ -138,7 +167,7 @@ export default function RequestForm() {
       division: (division || 'Academy-wide') as Division,
       dept: dept.trim(),
       type,
-      purpose: purpose.trim(),
+      purpose: fullPurpose,
       submitted: todayIso(),
       studentLogins: asBool(studentLogins || 'no'),
       studentData: asBool(studentData || 'no'),
@@ -416,6 +445,65 @@ export default function RequestForm() {
                 </div>
               </div>
             )}
+          </section>
+
+          <section className="card stack">
+            <h2 className="section-title">Why this tool</h2>
+
+            <fieldset>
+              <legend className="fieldset__legend">Are you already using something similar?</legend>
+              <div className="choices" style={{ marginTop: 'var(--sp-2)' }}>
+                {SIMILAR_OPTIONS.map(o => (
+                  <label className="choice" key={o.value}>
+                    <input
+                      type="radio"
+                      name="similar"
+                      value={o.value}
+                      checked={similar === o.value}
+                      onChange={() => setSimilar(o.value)}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+              {err('similar') && <p className="field__error">{err('similar')}</p>}
+            </fieldset>
+
+            {(similar === 'not-meeting' || similar === 'would-replace') && (
+              <div className="field">
+                <label htmlFor="f-similar-note">Which tool — and what's missing from it?</label>
+                <input
+                  id="f-similar-note"
+                  className="input"
+                  value={similarNote}
+                  onChange={e => setSimilarNote(e.target.value)}
+                  placeholder="e.g. Quizlet — no live game mode for review days"
+                />
+              </div>
+            )}
+
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="f-needed-by">When do you need it by? (optional)</label>
+                <input
+                  id="f-needed-by"
+                  className="input"
+                  type="date"
+                  value={neededBy}
+                  onChange={e => setNeededBy(e.target.value)}
+                />
+              </div>
+
+              <div className="field span-2">
+                <label htmlFor="f-more-notes">Anything else we should know? (optional)</label>
+                <textarea
+                  id="f-more-notes"
+                  className="textarea"
+                  value={moreNotes}
+                  onChange={e => setMoreNotes(e.target.value)}
+                />
+              </div>
+            </div>
           </section>
 
           {failed && <ErrorState message={failed} />}
